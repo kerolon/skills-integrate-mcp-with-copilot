@@ -16,12 +16,35 @@ body {
 }
 
 header {
+  position: relative;
   text-align: center;
   padding: 20px 0;
   margin-bottom: 30px;
   background-color: #1a237e;
   color: white;
   border-radius: 5px;
+}
+
+.header-actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.header-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: white;
+  color: #1a237e;
+  border: 1px solid #ddd;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.header-button:hover {
+  background: #eef2ff;
+  color: #1a237e;
 }
 
 header h1 {
@@ -123,6 +146,63 @@ section h3 {
 
 .delete-btn:hover {
   background-color: #ffebee;
+}
+
+.register-student-btn {
+  margin-top: 10px;
+  width: 100%;
+  background-color: #2e7d32;
+}
+
+.register-student-btn:hover {
+  background-color: #1b5e20;
+}
+
+.modal {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.modal-content {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+}
+
+.close-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 34px;
+  padding: 4px 8px;
+  background: transparent;
+  color: #333;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.close-btn:hover {
+  background: #eee;
+  color: #333;
+}
+
+@media (max-width: 600px) {
+  .header-actions {
+    position: static;
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 12px;
+  }
 }
 
 .participants-section p {
