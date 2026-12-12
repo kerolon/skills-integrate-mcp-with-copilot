@@ -5,11 +5,15 @@ A super simple FastAPI application that allows students to view and sign up
 for extracurricular activities at Mergington High School.
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
 import os
+import json
+import secrets
+from hmac import compare_digest
 from pathlib import Path
+from pydantic import BaseModel
 
 app = FastAPI(title="Mergington High School API",
               description="API for viewing and signing up for extracurricular activities")
@@ -77,6 +81,48 @@ activities = {
     }
 }
 
+TEACHERS_FILE = Path(__file__).parent / "teachers.json"
+sessions: dict[str, str] = {}
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+def load_teachers() -> dict[str, str]:
+    try:
+        with TEACHERS_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+    if isinstance(data, dict) and isinstance(data.get("teachers"), list):
+        return {
+            str(teacher["username"]): str(teacher["password"])
+            for teacher in data["teachers"]
+            if "username" in teacher and "password" in teacher
+        }
+    if isinstance(data, dict):
+        return {str(username): str(password) for username, password in data.items()}
+    return {}
+
+
+def require_teacher(
+    authorization: str | None,
+) -> str:
+    if authorization is None:
+        raise HTTPException(status_code=401, detail="Teacher login required")
+
+    scheme, separator, token = authorization.partition(" ")
+    if not separator or scheme.lower() != "bearer":
+        raise HTTPException(status_code=401, detail="Teacher login required")
+
+    username = sessions.get(token)
+    if username is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired login")
+    return username
+
 
 @app.get("/")
 def root():
@@ -88,9 +134,46 @@ def get_activities():
     return activities
 
 
+@app.post("/auth/login")
+@app.post("/login")
+def login(request: LoginRequest):
+    """Authenticate a teacher and create an in-memory session."""
+    teachers = load_teachers()
+    expected_password = teachers.get(request.username)
+
+    if expected_password is None or not compare_digest(
+        str(request.password), expected_password
+    ):
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+
+    token = secrets.token_urlsafe(32)
+    sessions[token] = request.username
+    return {
+        "token": token,
+        "username": request.username,
+        "message": "Logged in successfully",
+    }
+
+
+@app.post("/auth/logout")
+@app.post("/logout")
+def logout(authorization: str | None = Header(default=None)):
+    if authorization is not None:
+        scheme, separator, token = authorization.partition(" ")
+        if separator and scheme.lower() == "bearer":
+            sessions.pop(token, None)
+    return {"message": "Logged out successfully"}
+
+
 @app.post("/activities/{activity_name}/signup")
-def signup_for_activity(activity_name: str, email: str):
+def signup_for_activity(
+    activity_name: str,
+    email: str,
+    authorization: str | None = Header(default=None),
+):
     """Sign up a student for an activity"""
+    require_teacher(authorization)
+
     # Validate activity exists
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
@@ -111,8 +194,14 @@ def signup_for_activity(activity_name: str, email: str):
 
 
 @app.delete("/activities/{activity_name}/unregister")
-def unregister_from_activity(activity_name: str, email: str):
+def unregister_from_activity(
+    activity_name: str,
+    email: str,
+    authorization: str | None = Header(default=None),
+):
     """Unregister a student from an activity"""
+    require_teacher(authorization)
+
     # Validate activity exists
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
